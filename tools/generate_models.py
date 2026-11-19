@@ -23,7 +23,12 @@ PKG = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 CFG = dict(
     wheel=dict(ns="wheel", model="cavus_wheel",
                m_base=12.0, m_wheel=0.6, m_rot=0.10, m_head=0.15,
-               base_com=(-0.03, 0.0, 0.065), wheel_sep_eff=0.30),
+               base_com=(-0.03, 0.0, 0.065), wheel_sep_eff=0.30,
+               # swing-arm suspension (set enabled=False, or env CAVUS_RIGID=1, for the old rigid gearboxes)
+               susp=dict(enabled=True, m_arm=0.25,        # one swing arm with belt + pulleys + PU bushing [kg]
+                         k_wheel=4000.0,                  # spring rate at the wheel [N/m]
+                         zeta=0.8,                        # damping ratio of the PU bushing / belt-case friction
+                         lim_up=0.28, lim_dn=0.16)),      # bump / droop stops [rad] around the loaded ride position
     screw=dict(ns="screw", model="cavus_screw",
                m_base=4.00, m_drum=2.40, m_rot=0.10, m_head=0.15,
                # CoM trimmed in REAL gz-sim 8.10 (headless): pitch -0.07 deg, roll 0.00 at rest, ~0.58 deg per mm of x shift
@@ -231,8 +236,49 @@ def common_plugins(ns, base):
 
 
 # ----------------------------------------------------------------------------- WHEEL robot
+def tyre_collision(mod, side, R, W, r_small, kind, n=6):
+    """Tyre contact shape. 'mesh' = conical trimesh (ODE trimesh-vs-trimesh contact is noisy: a light suspended wheel chatters on it),
+    'stack' = n thin coaxial cylinders of decreasing radius (a stepped cone), which ODE handles robustly against the pipe mesh."""
+    surf = ('<surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction>'
+            '<contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>')
+    if kind == "mesh":
+        return (f'      <collision name="tyre">\n        <geometry><mesh><uri>model://{mod}/meshes/wheel_cone_{side}.obj</uri></mesh></geometry>\n        {surf}\n      </collision>\n')
+    out, w = "", W / n
+    for i in range(n):
+        tpos = (i + 0.5) / n                                   # 0 .. 1 along local +y
+        # left wheel (y>0): big radius at local -y (inner side); right wheel: big radius at local +y
+        r = R - (R - r_small) * (tpos if side == "l" else 1.0 - tpos)
+        y = -W / 2 + tpos * W
+        out += (f'      <collision name="tyre{i}">\n        <pose>0 {y:.5f} 0 1.570796 0 0</pose>\n'
+                f'        <geometry><cylinder><radius>{r:.5f}</radius><length>{w:.5f}</length></cylinder></geometry>\n        {surf}\n      </collision>\n')
+    return out
+
+
+def susp_params(cfg, L_susp, L=None):
+    """Spring / damper of the swing arms from the corner loads (front and rear differ because the CoM is not centred)."""
+    sp = cfg["susp"]; la = L_susp["la"]
+    M = cfg["m_base"] + 4 * cfg["m_wheel"] + 4 * sp["m_arm"] + cfg["m_rot"] + cfg["m_head"]
+    xr = xh = 0.10
+    if L is not None:
+        xr, xh = L["links"]["ptz_rot"]["origin"][0], L["links"]["ptz_head"]["origin"][0]
+    x_com = (cfg["m_base"] * cfg["base_com"][0] + cfg["m_rot"] * xr + cfg["m_head"] * xh) / M        # wheels and arms are symmetric
+    xw = L_susp["arms"]["arm_fl"]["wheel_rel"][0] + L_susp["arms"]["arm_fl"]["origin"][0]             # wheel x (front)
+    fr_front = (xw + x_com) / (2 * xw)                                                                # share of the weight on the front axle
+    N_f, N_r = M * 9.81 * fr_front / 2.0, M * 9.81 * (1 - fr_front) / 2.0                             # load per front / rear wheel
+    kw = sp["k_wheel"]
+    k_t = kw * la * la                                     # torsional rate at the pivot [N m/rad]
+    c_w = 2.0 * sp["zeta"] * math.sqrt(kw * M / 4.0)       # damping at the wheel [N s/m]
+    ref = lambda N: -math.asin(min(0.99, (N / kw) / la))   # spring rest angle: wheel hangs this far below the loaded position
+    return dict(k_t=k_t, c_t=c_w * la * la, ref_f=ref(N_f), ref_r=ref(N_r), la=la, lim_up=sp["lim_up"], lim_dn=sp["lim_dn"],
+                sag_f=N_f / kw, sag_r=N_r / kw, M=M, N_f=N_f, N_r=N_r, c_w=c_w, x_com=x_com)
+
+
 def build_wheel():
     cfg = CFG["wheel"]
+    use_susp = cfg["susp"]["enabled"] and not os.environ.get("CAVUS_RIGID")
+    L0 = json.load(open(os.path.join(PKG, "tools", "wheel_layout.json")))
+    Ls = json.load(open(os.path.join(PKG, "tools", "wheel_susp.json"))) if use_susp else None
+    sp = susp_params(cfg, Ls, L0) if use_susp else None
     ns, mod = cfg["ns"], cfg["model"]
     L = json.load(open(os.path.join(PKG, "tools", "wheel_layout.json")))
     R, W = L["wheel_radius"], L["wheel_width"]
@@ -252,12 +298,26 @@ def build_wheel():
   <model name="{mod}">
     <self_collide>false</self_collide>
     <link name="base">
-{inertial(cfg["m_base"], cfg["base_com"], base_I)}{visual("v", mod + "/meshes/base.dae")}      <collision name="sole">
+{inertial(cfg["m_base"], cfg["base_com"], base_I)}{visual("v", mod + ("/meshes/base_susp.dae" if use_susp else "/meshes/base.dae"))}      <collision name="sole">
         <pose>{f(sc)} 0 0 0</pose>
         <geometry><box><size>{f(ss)}</size></box></geometry>
         <surface><friction><ode><mu>0.3</mu><mu2>0.3</mu2></ode></friction></surface>
       </collision>
 {sensors_sdf(ns, L)}{led_lights(ns, x=L["body_bbox"][1][0] - 0.01)}    </link>
+"""
+    if use_susp:
+        for an, a in Ls["arms"].items():
+            fb = 1 if an[4] == "f" else -1
+            ax = "0 -1 0" if fb > 0 else "0 1 0"            # positive angle = wheel moves UP for front and rear arms
+            Ia = box_inertia(cfg["susp"]["m_arm"], 0.14, 0.028, 0.052)
+            s += f"""    <link name="{an}">
+      <pose>{f(a["origin"])} 0 0 0</pose>
+{inertial(cfg["susp"]["m_arm"], (fb * 0.045, (1 if an[5] == "l" else -1) * Ls["y_arm"], 0), Ia)}{visual("v", mod + f"/meshes/{an}.dae")}    </link>
+    <joint name="{an}_joint" type="revolute">
+      <parent>base</parent><child>{an}</child>
+      <axis><xyz>{ax}</xyz><limit><lower>{-sp["lim_dn"]:.4f}</lower><upper>{sp["lim_up"]:.4f}</upper></limit>
+        <dynamics><damping>{sp["c_t"]:.4f}</damping><spring_reference>{(sp["ref_f"] if fb > 0 else sp["ref_r"]):.5f}</spring_reference><spring_stiffness>{sp["k_t"]:.3f}</spring_stiffness></dynamics></axis>
+    </joint>
 """
     for nm, d in L["links"].items():
         if not nm.startswith("wheel_"):
@@ -266,14 +326,9 @@ def build_wheel():
         I = cyl_inertia(cfg["m_wheel"], R, W, "y")
         s += f"""    <link name="{nm}">
       <pose>{f(d["origin"])} 0 0 0</pose>
-{inertial(cfg["m_wheel"], (0, 0, 0), I)}{visual("v", mod + f"/meshes/{nm}.dae")}      <collision name="tyre">
-        <geometry><mesh><uri>model://{mod}/meshes/wheel_cone_{side}.obj</uri></mesh></geometry>
-        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction>
-          <contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
-      </collision>
-    </link>
+{inertial(cfg["m_wheel"], (0, 0, 0), I)}{visual("v", mod + f"/meshes/{nm}.dae")}{tyre_collision(mod, side, R, W, r_small, cfg.get("tyre_collision", "stack"))}    </link>
     <joint name="{nm}_joint" type="revolute">
-      <parent>base</parent><child>{nm}</child>
+      <parent>{("arm_" + nm[6:]) if use_susp else "base"}</parent><child>{nm}</child>
       <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping></dynamics></axis>
     </joint>
 """
@@ -300,7 +355,11 @@ def build_wheel():
 """
     open(os.path.join(mdir, "model.sdf"), "w").write(s)
     write_config(mdir, mod, "Cavus wheel robot (4x conical wheels, DN400-600 sewer inspection)")
-    write_urdf(cfg, L, "wheel")
+    write_urdf(cfg, L, "wheel", Ls if use_susp else None)
+    if use_susp:
+        print(f"wheel suspension: M={sp['M']:.2f} kg, CoM x {sp['x_com']*1000:+.1f} mm, load front/rear wheel {sp['N_f']:.1f}/{sp['N_r']:.1f} N, "
+              f"k_wheel {cfg['susp']['k_wheel']:.0f} N/m, sag {sp['sag_f']*1000:.1f}/{sp['sag_r']*1000:.1f} mm, k_t {sp['k_t']:.1f} N m/rad, "
+              f"c_t {sp['c_t']:.2f} N m s/rad (c_wheel {sp['c_w']:.0f} N s/m), rest {sp['ref_f']:.3f}/{sp['ref_r']:.3f} rad")
     return L
 
 
@@ -414,7 +473,7 @@ def write_config(mdir, name, desc):
 
 
 # ----------------------------------------------------------------------------- URDF (RViz / robot_state_publisher)
-def write_urdf(cfg, L, kind):
+def write_urdf(cfg, L, kind, Ls=None):
     mod = cfg["model"]
     pk = f"package://cavus_sim/models/{mod}/meshes"
     u = [f'<?xml version="1.0"?>\n<!-- GENERATED by tools/generate_models.py -->\n<robot name="{mod}">']
@@ -428,16 +487,26 @@ def write_urdf(cfg, L, kind):
         l = f'<limit lower="{lim[0]}" upper="{lim[1]}" effort="5" velocity="6"/>' if lim else ('<limit effort="5" velocity="20"/>' if typ == "revolute" else "")
         return f'  <joint name="{name}" type="{typ}"><parent link="{parent}"/><child link="{child}"/><origin xyz="{f(xyz)}" rpy="0 0 0"/>{a}{l}</joint>'
 
-    u.append(link("base_link", "base.dae", None))
+    u.append(link("base_link", "base_susp.dae" if Ls else "base.dae", None))
     if kind == "screw":
         u[-1] = u[-1].replace("</visual>", '</visual><visual><origin xyz="-0.02 0 -0.005"/><geometry><box size="0.20 0.024 0.07"/></geometry>'
                               '<material name="ballast"><color rgba="0.22 0.22 0.25 1"/></material></visual>')
     u.append(link("lidar_link")); u.append(joint("lidar_joint", "fixed", "base_link", "lidar_link", L["lidar"]))
     u.append(link("insta_link")); u.append(joint("insta_joint", "fixed", "base_link", "insta_link", L["insta"]))
+    if Ls:
+        sp = susp_params(cfg, Ls, L)
+        for an, a in Ls["arms"].items():
+            fb = 1 if an[4] == "f" else -1
+            u.append(link(an, an + ".dae"))
+            u.append(joint(an + "_joint", "revolute", "base_link", an, a["origin"], axis="0 -1 0" if fb > 0 else "0 1 0", lim=(-sp["lim_dn"], sp["lim_up"])))
     for nm, d in L["links"].items():
         if nm.startswith("wheel_") or nm.startswith("drum_"):
             u.append(link(nm, nm + ".dae"))
-            u.append(joint(nm + "_joint", "continuous", "base_link", nm, d["origin"], axis="0 1 0" if nm.startswith("wheel_") else "1 0 0"))
+            if Ls and nm.startswith("wheel_"):
+                a = Ls["arms"]["arm_" + nm[6:]]
+                u.append(joint(nm + "_joint", "continuous", "arm_" + nm[6:], nm, a["wheel_rel"], axis="0 1 0"))
+            else:
+                u.append(joint(nm + "_joint", "continuous", "base_link", nm, d["origin"], axis="0 1 0" if nm.startswith("wheel_") else "1 0 0"))
     o_rot = np.array(L["links"]["ptz_rot"]["origin"]); o_head = np.array(L["links"]["ptz_head"]["origin"])
     u.append(link("ptz_rot", "ptz_rot.dae")); u.append(link("ptz_head", "ptz_head.dae"))
     u.append(joint("ptz_roll_joint", "continuous", "base_link", "ptz_rot", o_rot, axis="1 0 0"))

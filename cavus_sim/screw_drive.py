@@ -17,6 +17,7 @@ import time
 
 import numpy as np
 import rclpy
+from cavus_sim.path_follow import Path, wrap
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
@@ -58,12 +59,18 @@ class ScrewDrive(Node):
         P("max_force", 60.0)
         P("align_yaw", 0.0)                 # pipe axis heading in the world frame [rad]; the robot is held parallel to the pipe
         P("kp_align", 6.0)                 # N m per rad of heading error
+        P("path_file", "")                 # pipe centre line (JSON) for curved pipes: heading and lateral position follow it
+        P("kp_cross", 2.5)                 # heading offset [rad] per metre of lateral error (path mode)
+        P("step_dt", 0.002)                # gazebo physics step: ApplyLinkWrench applies each message for ONE step only
         P("kp_level", 25.0)                # N m per rad: restoring torque against pitch and roll
         g = lambda k: self.get_parameter(k).value
         self.g = g
         self.bl = g("half_track")
         self.k_l = g("left_sign") * 2 * math.pi / g("pitch")      # drum rad/s per m/s of travel
         self.k_r = -self.k_l
+        pf = g("path_file")
+        self.path = Path.load(pf) if pf else None
+        self.t_apply = None
         self.cmd = (0.0, 0.0)
         self.cmd_t = 0.0
         self.prev = None
@@ -137,7 +144,12 @@ class ScrewDrive(Node):
         F = self.g("drag_lin") * v_c + self.g("kp_lin") * (v_c - self.v)
         T = self.g("drag_yaw") * w_c + self.g("kp_yaw") * (w_c - self.w)           # N m about z
         if abs(w_c) < 0.05:                                              # no turn requested -> stay parallel to the pipe
-            err = (self.yaw - self.g("align_yaw") + math.pi) % (2 * math.pi) - math.pi
+            if self.path is not None and self.prev is not None:
+                _s, e_lat, py = self.path.project(self.prev[1][0], self.prev[1][1])
+                des = max(-0.35, min(0.35, -self.g("kp_cross") * e_lat * (1.0 if v_c >= 0 else -1.0)))
+                err = wrap(self.yaw - py - des)
+            else:
+                err = (self.yaw - self.g("align_yaw") + math.pi) % (2 * math.pi) - math.pi
             T += -self.g("kp_align") * err
         mx = self.g("max_force")
         F = max(-2 * mx, min(2 * mx, F))
@@ -149,7 +161,12 @@ class ScrewDrive(Node):
         roll = math.atan2(R[2, 1], R[2, 2])
         kl = self.g("kp_level")
         tq = (-kl * roll, -kl * pitch, T)          # keep the hull level: no pitch, no roll
-        self.apply("base", F * ex, tq)
+        # ApplyLinkWrench applies a message for a single physics step, so to get the commanded AVERAGE force the amplitude is scaled by
+        # (time between messages) / (physics step).  Measured on the (sim) clock so it also holds at real-time factors < 1.
+        now = self.get_clock().now().nanoseconds * 1e-9
+        scale = 1.0 if self.t_apply is None else max(1.0, min(100.0, (now - self.t_apply) / self.g("step_dt")))
+        self.t_apply = now
+        self.apply("base", F * scale * ex, tuple(q * scale for q in tq))
 
 
 def main():

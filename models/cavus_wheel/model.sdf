@@ -10,7 +10,7 @@
         <inertia><ixx>0.1025</ixx><ixy>0</ixy><ixz>0</ixz><iyy>0.2336</iyy><iyz>0</iyz><izz>0.2561</izz></inertia>
       </inertial>
       <visual name="v">
-        <geometry><mesh><uri>model://cavus_wheel/meshes/base.dae</uri></mesh></geometry>
+        <geometry><mesh><uri>model://cavus_wheel/meshes/base_susp.dae</uri></mesh></geometry>
       </visual>
       <collision name="sole">
         <pose>-0.011 0 0.097 0 0 0</pose>
@@ -122,6 +122,70 @@
         <spot><inner_angle>0.5</inner_angle><outer_angle>1.1</outer_angle><falloff>1.0</falloff></spot>
       </light>
     </link>
+    <link name="arm_fl">
+      <pose>0.03 0 0 0 0 0</pose>
+      <inertial>
+        <pose>0.045 0.048 0 0 0 0</pose>
+        <mass>0.25</mass>
+        <inertia><ixx>7.26667e-05</ixx><ixy>0</ixy><ixz>0</ixz><iyy>0.000464667</iyy><iyz>0</iyz><izz>0.000424667</izz></inertia>
+      </inertial>
+      <visual name="v">
+        <geometry><mesh><uri>model://cavus_wheel/meshes/arm_fl.dae</uri></mesh></geometry>
+      </visual>
+    </link>
+    <joint name="arm_fl_joint" type="revolute">
+      <parent>base</parent><child>arm_fl</child>
+      <axis><xyz>0 -1 0</xyz><limit><lower>-0.1600</lower><upper>0.2800</upper></limit>
+        <dynamics><damping>1.6394</damping><spring_reference>-0.08892</spring_reference><spring_stiffness>32.761</spring_stiffness></dynamics></axis>
+    </joint>
+    <link name="arm_rl">
+      <pose>-0.03 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-0.045 0.048 0 0 0 0</pose>
+        <mass>0.25</mass>
+        <inertia><ixx>7.26667e-05</ixx><ixy>0</ixy><ixz>0</ixz><iyy>0.000464667</iyy><iyz>0</iyz><izz>0.000424667</izz></inertia>
+      </inertial>
+      <visual name="v">
+        <geometry><mesh><uri>model://cavus_wheel/meshes/arm_rl.dae</uri></mesh></geometry>
+      </visual>
+    </link>
+    <joint name="arm_rl_joint" type="revolute">
+      <parent>base</parent><child>arm_rl</child>
+      <axis><xyz>0 1 0</xyz><limit><lower>-0.1600</lower><upper>0.2800</upper></limit>
+        <dynamics><damping>1.6394</damping><spring_reference>-0.12356</spring_reference><spring_stiffness>32.761</spring_stiffness></dynamics></axis>
+    </joint>
+    <link name="arm_fr">
+      <pose>0.03 0 0 0 0 0</pose>
+      <inertial>
+        <pose>0.045 -0.048 0 0 0 0</pose>
+        <mass>0.25</mass>
+        <inertia><ixx>7.26667e-05</ixx><ixy>0</ixy><ixz>0</ixz><iyy>0.000464667</iyy><iyz>0</iyz><izz>0.000424667</izz></inertia>
+      </inertial>
+      <visual name="v">
+        <geometry><mesh><uri>model://cavus_wheel/meshes/arm_fr.dae</uri></mesh></geometry>
+      </visual>
+    </link>
+    <joint name="arm_fr_joint" type="revolute">
+      <parent>base</parent><child>arm_fr</child>
+      <axis><xyz>0 -1 0</xyz><limit><lower>-0.1600</lower><upper>0.2800</upper></limit>
+        <dynamics><damping>1.6394</damping><spring_reference>-0.08892</spring_reference><spring_stiffness>32.761</spring_stiffness></dynamics></axis>
+    </joint>
+    <link name="arm_rr">
+      <pose>-0.03 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-0.045 -0.048 0 0 0 0</pose>
+        <mass>0.25</mass>
+        <inertia><ixx>7.26667e-05</ixx><ixy>0</ixy><ixz>0</ixz><iyy>0.000464667</iyy><iyz>0</iyz><izz>0.000424667</izz></inertia>
+      </inertial>
+      <visual name="v">
+        <geometry><mesh><uri>model://cavus_wheel/meshes/arm_rr.dae</uri></mesh></geometry>
+      </visual>
+    </link>
+    <joint name="arm_rr_joint" type="revolute">
+      <parent>base</parent><child>arm_rr</child>
+      <axis><xyz>0 1 0</xyz><limit><lower>-0.1600</lower><upper>0.2800</upper></limit>
+        <dynamics><damping>1.6394</damping><spring_reference>-0.12356</spring_reference><spring_stiffness>32.761</spring_stiffness></dynamics></axis>
+    </joint>
     <link name="wheel_rl">
       <pose>-0.1205 0.107 0 0 0 0</pose>
       <inertial>
@@ -132,14 +196,39 @@
       <visual name="v">
         <geometry><mesh><uri>model://cavus_wheel/meshes/wheel_rl.dae</uri></mesh></geometry>
       </visual>
-      <collision name="tyre">
-        <geometry><mesh><uri>model://cavus_wheel/meshes/wheel_cone_l.obj</uri></mesh></geometry>
-        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction>
-          <contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      <collision name="tyre0">
+        <pose>0 -0.01500 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.06245</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre1">
+        <pose>0 -0.00900 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05942</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre2">
+        <pose>0 -0.00300 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05639</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre3">
+        <pose>0 0.00300 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05337</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre4">
+        <pose>0 0.00900 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05034</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre5">
+        <pose>0 0.01500 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.04731</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
       </collision>
     </link>
     <joint name="wheel_rl_joint" type="revolute">
-      <parent>base</parent><child>wheel_rl</child>
+      <parent>arm_rl</parent><child>wheel_rl</child>
       <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping></dynamics></axis>
     </joint>
     <link name="wheel_fl">
@@ -152,14 +241,39 @@
       <visual name="v">
         <geometry><mesh><uri>model://cavus_wheel/meshes/wheel_fl.dae</uri></mesh></geometry>
       </visual>
-      <collision name="tyre">
-        <geometry><mesh><uri>model://cavus_wheel/meshes/wheel_cone_l.obj</uri></mesh></geometry>
-        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction>
-          <contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      <collision name="tyre0">
+        <pose>0 -0.01500 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.06245</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre1">
+        <pose>0 -0.00900 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05942</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre2">
+        <pose>0 -0.00300 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05639</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre3">
+        <pose>0 0.00300 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05337</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre4">
+        <pose>0 0.00900 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05034</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre5">
+        <pose>0 0.01500 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.04731</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
       </collision>
     </link>
     <joint name="wheel_fl_joint" type="revolute">
-      <parent>base</parent><child>wheel_fl</child>
+      <parent>arm_fl</parent><child>wheel_fl</child>
       <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping></dynamics></axis>
     </joint>
     <link name="wheel_rr">
@@ -172,14 +286,39 @@
       <visual name="v">
         <geometry><mesh><uri>model://cavus_wheel/meshes/wheel_rr.dae</uri></mesh></geometry>
       </visual>
-      <collision name="tyre">
-        <geometry><mesh><uri>model://cavus_wheel/meshes/wheel_cone_r.obj</uri></mesh></geometry>
-        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction>
-          <contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      <collision name="tyre0">
+        <pose>0 -0.01500 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.04731</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre1">
+        <pose>0 -0.00900 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05034</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre2">
+        <pose>0 -0.00300 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05337</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre3">
+        <pose>0 0.00300 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05639</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre4">
+        <pose>0 0.00900 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05942</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre5">
+        <pose>0 0.01500 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.06245</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
       </collision>
     </link>
     <joint name="wheel_rr_joint" type="revolute">
-      <parent>base</parent><child>wheel_rr</child>
+      <parent>arm_rr</parent><child>wheel_rr</child>
       <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping></dynamics></axis>
     </joint>
     <link name="wheel_fr">
@@ -192,14 +331,39 @@
       <visual name="v">
         <geometry><mesh><uri>model://cavus_wheel/meshes/wheel_fr.dae</uri></mesh></geometry>
       </visual>
-      <collision name="tyre">
-        <geometry><mesh><uri>model://cavus_wheel/meshes/wheel_cone_r.obj</uri></mesh></geometry>
-        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction>
-          <contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      <collision name="tyre0">
+        <pose>0 -0.01500 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.04731</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre1">
+        <pose>0 -0.00900 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05034</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre2">
+        <pose>0 -0.00300 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05337</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre3">
+        <pose>0 0.00300 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05639</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre4">
+        <pose>0 0.00900 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.05942</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
+      </collision>
+      <collision name="tyre5">
+        <pose>0 0.01500 0 1.570796 0 0</pose>
+        <geometry><cylinder><radius>0.06245</radius><length>0.00600</length></cylinder></geometry>
+        <surface><friction><ode><mu>1.1</mu><mu2>0.45</mu2><fdir1>1 0 0</fdir1></ode></friction><contact><ode><kp>200000</kp><kd>200</kd></ode></contact></surface>
       </collision>
     </link>
     <joint name="wheel_fr_joint" type="revolute">
-      <parent>base</parent><child>wheel_fr</child>
+      <parent>arm_fr</parent><child>wheel_fr</child>
       <axis><xyz>0 1 0</xyz><dynamics><damping>0.02</damping></dynamics></axis>
     </joint>
     <link name="ptz_rot">

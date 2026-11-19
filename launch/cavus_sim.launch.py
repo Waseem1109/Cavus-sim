@@ -1,8 +1,12 @@
 """Cavus sewer simulation: Gazebo Harmonic + ROS 2 Humble.
 
-ros2 launch cavus_sim cavus_sim.launch.py                       # both robots, GUI + RViz
-ros2 launch cavus_sim cavus_sim.launch.py world:=screw          # only the screw robot in the DN600 sewage pipe
-ros2 launch cavus_sim cavus_sim.launch.py gui:=false rviz:=true # headless gazebo (server only)
+ONE robot in ONE world per launch:
+ros2 launch cavus_sim cavus_sim.launch.py                                   # wheel robot, realistic German-style sewer (clay pipes, DN400)
+ros2 launch cavus_sim cavus_sim.launch.py robot:=screw                      # screw robot, same route as DN600 with standing sewage
+ros2 launch cavus_sim cavus_sim.launch.py world:=realistic_uk               # UK style: brick arch + cement invert
+ros2 launch cavus_sim cavus_sim.launch.py world:=pipes robot:=wheel         # the old straight 30 m test pipe
+ros2 launch cavus_sim cavus_sim.launch.py gui:=false rviz:=true             # headless gazebo (server only)
+(world:=wheel | screw | both still select the old straight-pipe worlds.)
 """
 import os
 
@@ -47,13 +51,30 @@ def bridge_args(ns):
 def launch_setup(context):
     share = get_package_share_directory("cavus_sim")
     world = LaunchConfiguration("world").perform(context)
+    robot = LaunchConfiguration("robot").perform(context)
+    legacy = world in ("both", "wheel", "screw")
+    if not legacy:
+        assert robot in ("wheel", "screw"), "robot must be wheel or screw"
     closed = LaunchConfiguration("closed").perform(context).lower() in ("true", "1")
     gui = LaunchConfiguration("gui").perform(context).lower() in ("true", "1")
     autonomous = LaunchConfiguration("autonomous").perform(context).lower() in ("true", "1")
     sweep = LaunchConfiguration("ptz_sweep").perform(context).lower() in ("true", "1")
     insta_w = int(LaunchConfiguration("insta_width").perform(context))
-    sdf = os.path.join(share, "worlds", f"sewer_{world}{'_closed' if closed else ''}.sdf")
-    robots = robots_for(world)
+    if legacy:
+        robots = robots_for(world)
+        sdf = os.path.join(share, "worlds", f"sewer_{world}{'_closed' if closed else ''}.sdf")
+        path_file = ""
+        rviz_name = world
+    elif world == "pipes":
+        robots = [robot]
+        sdf = os.path.join(share, "worlds", f"sewer_{robot}{'_closed' if closed else ''}.sdf")
+        path_file = ""
+        rviz_name = robot
+    else:                                                  # realistic | realistic_uk
+        robots = [robot]
+        sdf = os.path.join(share, "worlds", f"sewer_{world}_{robot}.sdf")
+        path_file = os.path.join(share, "worlds", "paths", f"realistic_{robot}.json")
+        rviz_name = robot
     sim = {"use_sim_time": True}
 
     gz = IncludeLaunchDescription(
@@ -84,10 +105,11 @@ def launch_setup(context):
                               arguments=[f"/world/{WORLD_NAME}/wrench@ros_gz_interfaces/msg/EntityWrench]gz.msgs.EntityWrench"],
                               parameters=[sim]))
             nodes.append(Node(package="cavus_sim", executable="screw_drive", namespace=r, name="screw_drive",
-                              parameters=[{"world": WORLD_NAME}, sim], additional_env=PB_ENV, output="screen"))
+                              parameters=[{"world": WORLD_NAME, "path_file": path_file}, sim], additional_env=PB_ENV, output="screen"))
         if autonomous:
             nodes.append(Node(package="cavus_sim", executable="auto_drive", namespace=r, name="auto_drive",
-                              parameters=[{"speed": ParameterValue(LaunchConfiguration("wheel_speed"), value_type=float) if r == "wheel" else 0.12}, sim], output="screen"))
+                              parameters=[{"speed": ParameterValue(LaunchConfiguration("wheel_speed"), value_type=float) if r == "wheel" else 0.12,
+                                       "path_file": path_file, "steer": r == "wheel"}, sim], output="screen"))
     follow = LaunchConfiguration("follow").perform(context)
     if follow == "auto":
         follow = robots[0]
@@ -97,7 +119,7 @@ def launch_setup(context):
         nodes.append(Node(package="cavus_sim", executable="gui_follow", namespace=follow, name="gui_follow", output="screen",
                           parameters=[{"dist": abs(ox), "height": oz}, sim], additional_env=PB_ENV))
     nodes.append(Node(package="rviz2", executable="rviz2", name="rviz2", output="screen", condition=IfCondition(LaunchConfiguration("rviz")),
-                      arguments=["-d", os.path.join(share, "rviz", f"cavus_{world}.rviz")], parameters=[sim]))
+                      arguments=["-d", os.path.join(share, "rviz", f"cavus_{rviz_name}.rviz")], parameters=[sim]))
     return nodes
 
 
@@ -106,12 +128,13 @@ def generate_launch_description():
     res = os.pathsep.join([os.path.join(share, "models"), os.path.join(share, "worlds")])
     old = os.environ.get("GZ_SIM_RESOURCE_PATH", "")
     return LaunchDescription([
-        DeclareLaunchArgument("world", default_value="both", description="both | wheel | screw"),
+        DeclareLaunchArgument("world", default_value="realistic", description="realistic | realistic_uk | pipes (old straight pipe) | both | wheel | screw (old worlds)"),
+        DeclareLaunchArgument("robot", default_value="wheel", description="wheel | screw (one robot per launch; ignored by the old both/wheel/screw worlds)"),
         DeclareLaunchArgument("closed", default_value="false", description="true = solid outer pipe wall (no cut-away from outside)"),
         DeclareLaunchArgument("gui", default_value="true", description="Gazebo GUI (false = server only)"),
         DeclareLaunchArgument("rviz", default_value="true"),
         DeclareLaunchArgument("ptz_spin_rate", default_value="0.25", description="PTZ roll speed [rad/s], + = clockwise seen from behind, - = counter-clockwise"),
-        DeclareLaunchArgument("wheel_speed", default_value="0.05", description="autonomous driving speed of the wheel robot [m/s]"),
+        DeclareLaunchArgument("wheel_speed", default_value="0.15", description="autonomous driving speed of the wheel robot [m/s]"),
         DeclareLaunchArgument("follow", default_value="auto", description="Gazebo GUI camera follows: auto | wheel | screw | none"),
         DeclareLaunchArgument("follow_offset", default_value="-1.0 0 0.35", description="chase camera 'x y z': |x| m behind, z m above the followed robot"),
         DeclareLaunchArgument("autonomous", default_value="true", description="drive the robots up and down the pipes"),
