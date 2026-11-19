@@ -38,14 +38,13 @@ def launch_setup(context):
     scale = SCALE[robot] if scale == "auto" else float(scale)
     sim = {"use_sim_time": True}
     pose = spawn_pose(share, world, robot)
-    cpp = LaunchConfiguration("cpp").perform(context).lower() in ("true", "1")     # C++ nodes of package cavus_sim_cpp
     nodes = [
         Node(package="cavus_sim", executable="drive_odom", namespace=robot, name="drive_odom", output="screen",
              parameters=[{"robot": robot}, sim]),
-        Node(package="cavus_sim_cpp" if cpp else "cavus_sim", executable="pipe_localizer_cpp" if cpp else "pipe_localizer", namespace=robot, name="pipe_localizer", output="screen",
+        Node(package="cavus_sim", executable="pipe_localizer", namespace=robot, name="pipe_localizer", output="screen",
              parameters=[{"ns": robot, "init_pose": pose, "speed_scale": scale, "use_depth": robot == "screw"}, sim]),
         Node(package="cavus_sim", executable="loc_eval", namespace=robot, name="loc_eval", output="screen", parameters=[sim]),
-        Node(package="cavus_sim_cpp" if cpp else "cavus_sim", executable="lidar_adapter_cpp" if cpp else "lidar_adapter", namespace=robot, name="lidar_adapter", output="screen", parameters=[sim]),
+        Node(package="cavus_sim", executable="lidar_adapter", namespace=robot, name="lidar_adapter", output="screen", parameters=[sim]),
     ]
     if robot == "screw":
         nodes.append(Node(package="cavus_sim", executable="depth_sensor", namespace=robot, name="depth_sensor", output="screen", parameters=[sim]))
@@ -62,7 +61,6 @@ def generate_launch_description():
         DeclareLaunchArgument("robot", default_value="wheel", description="wheel | screw (same as cavus_sim.launch.py)"),
         DeclareLaunchArgument("world", default_value="realistic", description="same as cavus_sim.launch.py"),
         DeclareLaunchArgument("fastlio", default_value="false", description="start FAST-LIO2 as well (package fast_lio must be installed)"),
-        DeclareLaunchArgument("cpp", default_value="false", description="use the C++ nodes (package cavus_sim_cpp) for the localizer and the lidar adapter"),
         DeclareLaunchArgument("speed_scale", default_value="auto", description="odometer calibration factor, auto = value measured in the sim"),
         OpaqueFunction(function=launch_setup),
     ])

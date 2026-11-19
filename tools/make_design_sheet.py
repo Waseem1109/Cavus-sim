@@ -4,7 +4,7 @@ import sys, os
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.image as mi
-D = sys.argv[1] if len(sys.argv) > 1 else "/tmp/render/out"
+D = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get("RENDER_DIR", "render"), "out")
 img = lambda n: mi.imread(os.path.join(D, n + ".png"))
 def crop(a, pad=12):
     import numpy as np
@@ -13,7 +13,7 @@ def crop(a, pad=12):
 BG = "#f4f5f7"; TEAL = "#0d99a8"
 fig = plt.figure(figsize=(20, 12.4), facecolor=BG)
 fig.text(0.025, 0.965, "Cavus wheel module with swing-arm suspension", fontsize=26, weight="bold", color="#14181f")
-fig.text(0.025, 0.93, "Concept for the wheel version, built from your STEP assembly. Wheelbase 241 mm, track 214 mm and width 250 mm unchanged.   Teal = new swing arms,  yellow = polyurethane torsion bushings.", fontsize=12.5, color="#444")
+fig.text(0.025, 0.93, "Concept for the wheel version, built from the Cavus STEP assembly. Wheelbase 241 mm, track 214 mm and width 250 mm unchanged.   Teal = new swing arms,  yellow = polyurethane torsion bushings.", fontsize=12.5, color="#444")
 def put(rect, name, title):
     ax = fig.add_axes(rect); ax.imshow(crop(img(name))); ax.axis("off"); ax.set_title(title, loc="left", fontsize=14, weight="bold", color="#14181f"); return ax
 put([0.02, 0.47, 0.45, 0.40], "iso", "Wheel module, front-left view")

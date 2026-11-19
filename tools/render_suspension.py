@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a GLB of the suspended wheel module (neutral and full-bump pose) from the STEP shells and render design views with three.js.
 
-usage: render_suspension.py <out_dir>        (needs /home/claude/sim/wheel.pkl, node_modules/three in /tmp/render, playwright)
+usage: render_suspension.py <out_dir>        (needs wheel.pkl (env WHEEL_PKL), node_modules/three in $RENDER_DIR (default ./render), playwright)
 Writes <out_dir>/Cavus_wheel_suspension.glb (+ _bump.glb) and PNG views.
 """
 import json, os, pickle, subprocess, sys, threading, http.server, socketserver, functools
@@ -13,7 +13,7 @@ from make_assets import merge, to_ros, bb, ALU, DARK, ORANGE, EHLE           # n
 import make_suspension_assets as S                                           # noqa: E402
 
 PKG = S.PKG
-OUT = sys.argv[1] if len(sys.argv) > 1 else "/tmp/render/out"
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get("RENDER_DIR", "render"), "out")
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -116,7 +116,7 @@ def main():
     ang = 0.26                          # shown full-bump arm angle [rad]
     build(0).export(os.path.join(OUT, "Cavus_wheel_suspension.glb"))
     build(ang).export(os.path.join(OUT, "Cavus_wheel_suspension_bump.glb"))
-    web = "/tmp/render"
+    web = os.environ.get("RENDER_DIR", "render")
     open(os.path.join(web, "viewer.html"), "w").write(VIEWER)
     for fn in ("Cavus_wheel_suspension.glb", "Cavus_wheel_suspension_bump.glb"):
         os.system(f"cp {OUT}/{fn} {web}/{fn}")

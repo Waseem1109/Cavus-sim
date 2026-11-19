@@ -32,7 +32,7 @@ Developed and run on Ubuntu 22.04, ROS 2 Humble, Gazebo Harmonic.
 |---|---|
 | Build (`colcon build`), C++ extension, benchmark | works on the development PC |
 | Gazebo + RViz: both robots, realistic sewer world, route following | works |
-| Localization (IMU + odometry + depth): ideal vs estimated path in RViz, error topics | works |
+| Localization (IMU + odometry + depth): runs live, ideal vs estimated path in RViz, error topics | runs; accuracy so far from offline replay, live-run numbers pending |
 | 360° (Insta360) and PTZ camera images | works |
 | FAST-LIO2 mapping (config + lidar adapter included) | integration in progress |
 | CUDA stitching kernel | optional, not benchmarked |
@@ -194,15 +194,12 @@ If the simulation is slow: `gui:=false` (no window), smaller `INSTA_FACE` / `PTZ
 
 ```bash
 ros2 run rqt_plot rqt_plot /wheel/loc/truth_xyz/x /wheel/loc/est_xyz/x      # same for y and z; or use PlotJuggler
-ros2 run cavus_sim loc_eval --ros-args -r __ns:=/wheel -p use_sim_time:=true -p csv:=/tmp/loc_wheel.csv   # (instead of the launch file's loc_eval) also writes a csv
-python3 tools/plot_loc_csv.py /tmp/loc_wheel.csv                              # x, y, z vs time, top view, errors, yaw
+ros2 run cavus_sim loc_eval --ros-args -r __ns:=/wheel -p use_sim_time:=true -p csv:=$HOME/cavus_results/loc_wheel.csv   # (instead of the launch file's loc_eval) also writes a csv
+python3 tools/plot_loc_csv.py $HOME/cavus_results/loc_wheel.csv                              # x, y, z vs time, top view, errors, yaw
 ```
 ![ideal vs estimated](docs/loc_wheel_example.png)
 
 (Example: wheel robot, 420 s run replayed offline from Gazebo recordings.)
-
-### C++ nodes
-`cavus_sim_cpp` (separate package, next to `cavus_sim`) has C++ versions of the localizer and the lidar adapter: `ros2 launch cavus_sim localization.launch.py cpp:=true`. Its EKF core was checked against the Python one on the recorded Gazebo runs (identical final state).
 
 ### FAST-LIO2 (mapping)
 ```bash

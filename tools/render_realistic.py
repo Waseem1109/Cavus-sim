@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Quick previews of the realistic world (flat colours, no textures): overview, in-pipe views.  usage: render_realistic.py <out_dir> [wheel|screw]
-needs node_modules/three in /tmp/render and playwright (same set-up as render_suspension.py)"""
+needs node_modules/three in $RENDER_DIR (default ./render) and playwright (same set-up as render_suspension.py)"""
 import functools, http.server, json, os, socketserver, sys, threading
 import numpy as np, trimesh
 sys.path.insert(0, os.path.dirname(__file__))
@@ -17,7 +17,7 @@ for k, c in COL.items():
     m = trimesh.Trimesh(np.asarray(m.vertices), np.asarray(m.faces), process=False)          # plain mesh: OBJ texture visuals would export without colours
     m.visual.face_colors = np.tile(np.array([*(int(255 * x) for x in c), 255], np.uint8), (len(m.faces), 1)); sc.add_geometry(m, node_name=k, geom_name=k)
 os.makedirs(OUT, exist_ok=True); glb = os.path.join(OUT, f"realistic_{var}.glb"); sc.export(glb)
-web = "/tmp/render"; os.system(f"cp {glb} {web}/")
+web = os.environ.get("RENDER_DIR", "render"); os.system(f"cp {glb} {web}/")
 html = RS.VIEWER.replace("r.setClearColor(0xf4f5f7);", "r.setClearColor(0xf4f5f7);r.localClippingEnabled=true;").replace("side:THREE.DoubleSide", "side:THREE.DoubleSide,clippingPlanes:(q.get('clip')?[new THREE.Plane(new THREE.Vector3(0,-1,0),+q.get('clip'))]:[])").replace("0.01,10)", "0.01,300)").replace("new GLTFLoader()", "if(q.get('lamp')){const L=new THREE.PointLight(0xfff0e0,+q.get('lamp'),0,2);L.position.copy(camera.position).add(new THREE.Vector3(0,0.03,0));sc.add(L);}\nnew GLTFLoader()",1); open(f"{web}/viewer_front.html", "w").write(html)
 s, x, y, z, yaw = (np.array(P[k]) for k in ("s", "x", "y", "z", "yaw")); R = P["R"]
 def at(sv):

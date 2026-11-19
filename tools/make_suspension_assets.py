@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Suspended wheel module: build the meshes (base_susp.dae + 4 swing arms) from the original STEP shells.
 
-Needs /home/claude/sim/wheel.pkl (written by shells.py from Cavus_assembly_wheel.STEP), cadquery-free at run time of the sim.
+Needs wheel.pkl (written by shells.py from Cavus_assembly_wheel.STEP; path in the environment variable WHEEL_PKL, default ./wheel.pkl), cadquery-free at run time of the sim.
 Writes: models/cavus_wheel/meshes/{base_susp,arm_fl,arm_fr,arm_rl,arm_rr}.dae and tools/wheel_susp.json
 
 Concept (see README "Suspended wheel module"):
@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from make_assets import write_dae, merge, to_ros, bb, ALU, DARK, ORANGE, EHLE      # noqa: E402
 
 PKG = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-PKL = os.environ.get("WHEEL_PKL", "/home/claude/sim/wheel.pkl")
+PKL = os.environ.get("WHEEL_PKL", "wheel.pkl")
 
 TEAL = (0.05, 0.60, 0.66)      # swing arms (new part, easy to see)
 PU = (0.96, 0.78, 0.10)        # polyurethane torsion bushing
