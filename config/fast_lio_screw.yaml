@@ -1,7 +1,7 @@
 # FAST-LIO2 (ROS 2 port: https://github.com/Ericsii/FAST_LIO_ROS2) for the screw robot in the cavus_sim sewer.
 # Lidar: Mid-360 approximation (720 x 32 layers, 10 Hz) converted by cavus_sim/lidar_adapter to the Velodyne layout (x y z intensity ring time).
 # IMU: 6-axis at the lidar position with identical orientation, so the lidar-IMU extrinsic is identity.
-# Untested with the real FAST-LIO2 binary (not available in the authoring sandbox) - check the first run in RViz (/screw/fastlio/cloud).
+# First run with FAST-LIO2: check the registered cloud and the map in RViz (/screw/fastlio/cloud).
 /**:
   ros__parameters:
     feature_extract_enable: false

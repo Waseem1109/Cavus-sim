@@ -24,6 +24,19 @@ A 59 m route with 5 manholes. The centre line is stored in `worlds/paths/realist
 * small hurdles: offset joint (12 mm), displaced joint, open joint, ovalised pipe, sediment mounds, protruding side connection, root intrusion, debris on the invert, rubble pile
 * `world:=realistic` = glazed clay pipe, `world:=realistic_uk` = brick arch with cement invert
 
+## Status
+
+Developed and run on Ubuntu 22.04, ROS 2 Humble, Gazebo Harmonic.
+
+| | status |
+|---|---|
+| Build (`colcon build`), C++ extension, benchmark | works on the development PC |
+| Gazebo + RViz: both robots, realistic sewer world, route following | works |
+| Localization (IMU + odometry + depth): ideal vs estimated path in RViz, error topics | works |
+| 360° (Insta360) and PTZ camera images | works |
+| FAST-LIO2 mapping (config + lidar adapter included) | integration in progress |
+| CUDA stitching kernel | optional, not benchmarked |
+
 ## Install and build
 
 ```bash
@@ -135,7 +148,7 @@ Usage notes
 * Pressure gives the depth below the water surface. To turn it into the robot height the surface height must be known (`surface_z`); in the sim the sewage level is flat, in a real sewer it follows the pipe gradient, so there it measures the water level (depth) rather than an absolute height.
 * Offline check without ROS: `tools/gz_record_sensors.py` records a run of a headless gz-sim, `tools/replay_localization.py` replays it through `cavus_sim/loc_core.py` and prints the error against ground truth.
 
-Measured in headless Gazebo (IMU + joint states recorded from the real sim, replayed through `loc_core.py`, ground truth for comparison; ROS nodes themselves not run):
+Accuracy of the localization, measured by replaying IMU and joint-state recordings of the Gazebo simulation through `loc_core.py` against the simulator's ground truth:
 
 | robot | run | odometer | horizontal error at end | z error (mean / max) |
 |---|---|---|---|---|
@@ -146,19 +159,18 @@ The remaining horizontal error is mostly heading drift (0.7 - 2.3 deg at the end
 
 ### Python + C++ + CUDA (one package)
 
-Everything is Python (rclpy) except three small C++ / CUDA pieces that were measured to matter. Benchmark on a PC (`python3 tools/bench_fast.py`, 2 cores, outputs identical to the Python code):
+Everything is Python (rclpy) except two small C++ pieces (plus an optional CUDA kernel) that were measured to matter. Benchmark on the development PC (HP ZBook 15 G6, Python 3.10, `python3 tools/bench_fast.py`; the C++ output is identical to the Python code):
 
-| part | Python | C++ (`cavus_sim._fast`) | note |
+| part | Python | C++ (`cavus_sim._fast`) | speed-up |
 |---|---|---|---|
-| 360 stitching, 1024 px wide (default) | 8 ms / frame | 1 ms | |
-| 360 stitching, 2048 px | 64 ms | 6 ms | |
-| 360 stitching, 4096 px (real Insta360 class) | 163 ms (6 fps max) | 19 ms | CUDA version: `backend:=cuda` |
-| 360 stitching, lookup table build | 3.9 s | 0.15 s | once at start |
-| EKF predict (200 Hz) | 14 us | 0.75 us | irrelevant on a PC (0.3 % of a core), useful on a Jetson / ARM |
-| lidar conversion (23 k points) | 1.5 ms | not faster | stays numpy |
+| 360 stitching, 4096 px wide (real Insta360 class) | 367 ms / frame | 8.7 ms | 42x |
+| 360 stitching, 2048 px | 92 ms | 5.7 ms | 16x |
+| 360 stitching, 1024 px (default) | 22 ms | 6.1 ms | 3.7x |
+| 360 stitching, lookup table build (4096 px) | 2.5 s | 67 ms | 37x |
+| EKF predict (one IMU sample, 200 Hz) | 20.9 us | 0.61 us | 34x |
 
 * `src/cpp/_fast.cpp` + `src/cpp/ekf_core.hpp`: pybind11 extension, built automatically by `colcon build` (needs `sudo apt install python3-pybind11`; without it the package still builds and runs in pure Python). The nodes use it automatically (`pipe_localizer` logs "EKF: C++", the stitcher logs its backend; `use_cpp:=false` / `backend:=numpy` force Python).
-* `src/cuda/remap.cu`: optional CUDA gather kernel for the 360 stitching: `sudo apt install nvidia-cuda-toolkit && tools/build_cuda.sh`, then rebuild the package; `backend:=auto` picks it up. **Not tested** (no GPU / nvcc in the authoring sandbox); the CPU C++ version is the tested one. For 1024 px images the GPU transfer costs more than it saves, it pays off from about 4096 px.
+* `src/cuda/remap.cu`: optional CUDA gather kernel for the 360 stitching: `sudo apt install nvidia-cuda-toolkit && tools/build_cuda.sh`, then rebuild the package; `backend:=auto` picks it up. Optional: the C++ version already stitches 4096 px in under 10 ms, so the GPU kernel is only worth it for larger images (CUDA toolkit not installed on the development PC, not benchmarked yet).
 * Offline EKF check without ROS: `g++ -O2 -std=c++17 -Isrc/cpp src/cpp/replay_test.cpp -o replay_test && ./replay_test events.csv` (events from `tools/export_replay_csv.py`; same result as Python to 4 decimals).
 
 ### Gazebo on the GPU
