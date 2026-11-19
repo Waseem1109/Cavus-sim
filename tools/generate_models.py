@@ -107,6 +107,12 @@ def frustum_obj(path, r_big, r_small, length, big_at_negative_y):
 
 
 # ----------------------------------------------------------------------------- sensors (shared)
+# 6-axis IMU at the lidar position (so the lidar-IMU extrinsic for FAST-LIO is identity). Noise: MEMS-grade (e.g. BMI088 / ICM-42688 class)
+IMU_HZ = 200
+IMU_GYRO_STD, IMU_GYRO_BIAS = 0.002, 0.0005       # rad/s noise per sample, constant turn-on bias (1 sigma)
+IMU_ACC_STD, IMU_ACC_BIAS = 0.03, 0.02            # m/s^2
+
+
 def sensors_sdf(ns, L, cfg_ptz_link="ptz_head"):
     """sensors that live on the base link: Mid-360 approximation + 6 cube cameras for the Insta360"""
     lx, ly, lz = L["lidar"]
@@ -127,6 +133,20 @@ def sensors_sdf(ns, L, cfg_ptz_link="ptz_head"):
           <range><min>{LIDAR_RANGE[0]}</min><max>{LIDAR_RANGE[1]}</max><resolution>0.01</resolution></range>
           <noise><type>gaussian</type><mean>0</mean><stddev>0.01</stddev></noise>
         </lidar>
+      </sensor>
+"""
+    s += f"""      <sensor name="imu" type="imu">
+        <pose>{f((lx, ly, lz))} 0 0 0</pose>
+        <topic>/{ns}/imu</topic>
+        <gz_frame_id>{ns}/lidar_link</gz_frame_id>
+        <update_rate>{IMU_HZ}</update_rate>
+        <always_on>true</always_on>
+        <imu>
+          <angular_velocity>
+{"".join(f'            <{a}><noise type="gaussian"><mean>0</mean><stddev>{IMU_GYRO_STD}</stddev><bias_mean>{IMU_GYRO_BIAS}</bias_mean><bias_stddev>{IMU_GYRO_BIAS}</bias_stddev></noise></{a}>' + chr(10) for a in "xyz")}          </angular_velocity>
+          <linear_acceleration>
+{"".join(f'            <{a}><noise type="gaussian"><mean>0</mean><stddev>{IMU_ACC_STD}</stddev><bias_mean>{IMU_ACC_BIAS}</bias_mean><bias_stddev>{IMU_ACC_BIAS}</bias_stddev></noise></{a}>' + chr(10) for a in "xyz")}          </linear_acceleration>
+        </imu>
       </sensor>
 """
     faces = {"front": (0, 0), "back": (0, math.pi), "left": (0, math.pi / 2), "right": (0, -math.pi / 2),

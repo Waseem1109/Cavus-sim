@@ -33,6 +33,25 @@
           <noise><type>gaussian</type><mean>0</mean><stddev>0.01</stddev></noise>
         </lidar>
       </sensor>
+      <sensor name="imu" type="imu">
+        <pose>-0.0445298 -5.19691e-08 0.155014 0 0 0</pose>
+        <topic>/wheel/imu</topic>
+        <gz_frame_id>wheel/lidar_link</gz_frame_id>
+        <update_rate>200</update_rate>
+        <always_on>true</always_on>
+        <imu>
+          <angular_velocity>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev><bias_mean>0.0005</bias_mean><bias_stddev>0.0005</bias_stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev><bias_mean>0.0005</bias_mean><bias_stddev>0.0005</bias_stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev><bias_mean>0.0005</bias_mean><bias_stddev>0.0005</bias_stddev></noise></z>
+          </angular_velocity>
+          <linear_acceleration>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.03</stddev><bias_mean>0.02</bias_mean><bias_stddev>0.02</bias_stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.03</stddev><bias_mean>0.02</bias_mean><bias_stddev>0.02</bias_stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.03</stddev><bias_mean>0.02</bias_mean><bias_stddev>0.02</bias_stddev></noise></z>
+          </linear_acceleration>
+        </imu>
+      </sensor>
       <sensor name="insta_front" type="camera">
         <pose>-0.21255 -0 0.13985 0 0.000000 0.000000</pose>
         <topic>/wheel/insta/front</topic>

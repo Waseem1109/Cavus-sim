@@ -54,6 +54,29 @@ def cloud(r):
 """
 
 
+def path(r, name, t, color):
+    return f"""    - Class: rviz_default_plugins/Path
+      Alpha: 1
+      Buffer Length: 1
+      Color: {color}
+      Enabled: true
+      Head Diameter: 0.3
+      Head Length: 0.2
+      Length: 0.3
+      Line Style: Lines
+      Line Width: 0.03
+      Name: {r} {name}
+      Offset: {{X: 0, Y: 0, Z: 0}}
+      Pose Color: {color}
+      Pose Style: None
+      Radius: 0.03
+      Shaft Diameter: 0.1
+      Shaft Length: 0.1
+      Topic:
+{topic(t)}      Value: true
+"""
+
+
 def image(r, name, t):
     return f"""    - Class: rviz_default_plugins/Image
       Enabled: true
@@ -100,6 +123,9 @@ def build(which):
     for r in robots:
         d += cloud(r)
     for r in robots:
+        d += path(r, "path ideal (ground truth)", f"/{r}/loc/path_truth", "0; 255; 0")
+        d += path(r, "path estimated (IMU+odometry+depth)", f"/{r}/loc/path_est", "255; 60; 60")
+    for r in robots:
         d += image(r, "PTZ camera (zoom)", f"/{r}/ptz/image_zoom")
         d += image(r, "Insta360 equirect", f"/{r}/insta360/equirect")
     return f"""Panels:
@@ -132,16 +158,16 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 3.5
+      Distance: 1.4
       Enable Stereo Rendering: {{Stereo Eye Separation: 0.06, Stereo Focal Distance: 1, Swap Stereo Eyes: false, Value: false}}
-      Focal Point: {{X: -11.5, Y: {fy}, Z: -0.1}}
+      Focal Point: {{X: 0, Y: 0, Z: 0}}
       Focal Shape Fixed Size: false
       Focal Shape Size: 0.05
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.01
       Pitch: 0.5
-      Target Frame: <Fixed Frame>
+      Target Frame: {robots[0]}/base_link
       Value: Orbit (rviz_default_plugins)
       Yaw: 3.6
     Saved: ~

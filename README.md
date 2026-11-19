@@ -63,6 +63,7 @@ Each command starts Gazebo, RViz, the sensor bridges and the drive nodes for **o
 | `ptz_sweep` | `true` | PTZ camera scans by itself until it receives a command |
 | `ptz_spin_rate` | `0.25` | PTZ roll speed [rad/s], negative = other direction |
 | `insta_width` | `1024` | width of the stitched 360° image [px] |
+| `gpu` | `false` | `true` = render Gazebo on the NVIDIA GPU (hybrid laptops) |
 | `closed` | `false` | solid outer wall (only for the straight `pipes` / old worlds) |
 
 Example without windows: `ros2 launch cavus_sim cavus_sim.launch.py robot:=screw world:=realistic_uk gui:=false rviz:=false`
@@ -105,12 +106,109 @@ ros2 run rqt_image_view rqt_image_view            # pick a camera image
 | `/<ns>/ptz/image_raw`, `/<ns>/ptz/image_zoom` | Image | PTZ camera, raw and digitally zoomed |
 | `/<ns>/ptz/cmd`, `/<ns>/ptz/state` | Vector3 | pan, tilt, zoom command / state |
 | `/<ns>/joint_states`, `/<ns>/robot_description` | | for the RViz robot model |
+| `/<ns>/imu` | Imu | 6-axis IMU, 200 Hz, frame `<ns>/lidar_link` |
+| `/<ns>/wheel_twist`, `/<ns>/pressure`, `/<ns>/loc/odom`, `/<ns>/loc/error` | | localization (see below) |
+
+## Localization and mapping (no GPS)
+
+Sensors added to both robots: a 6-axis IMU (200 Hz, MEMS-grade noise, at the lidar position) and a simulated pressure sensor (screw robot).
+Start the simulation as usual, then in a second terminal start the localization with the **same** `robot` / `world` arguments:
+
+```bash
+ros2 launch cavus_sim localization.launch.py                    # wheel robot
+ros2 launch cavus_sim localization.launch.py robot:=screw       # screw robot (adds the pressure sensor)
+ros2 launch cavus_sim localization.launch.py fastlio:=true      # additionally start FAST-LIO2 (see below)
+```
+
+| node | in | out | what it does |
+|---|---|---|---|
+| `drive_odom` | `joint_states` | `wheel_twist` | wheel (skid steer) or drum (helix lead) odometry: speed and yaw rate |
+| `depth_sensor` (screw) | `odom` (ground truth) | `pressure` | hydrostatic pressure p = p_atm + rho g depth with noise, drift and a reference offset |
+| `pipe_localizer` | `imu`, `wheel_twist`, `pressure` | `loc/odom` | EKF [x y z yaw v gyro-bias]: yaw from the gyro, speed from the odometer, z from the depth sensor, roll/pitch from gyro + accelerometer |
+| `loc_eval` | `odom`, `loc/odom` | `loc/error` | sim only: horizontal / z / yaw error against ground truth, logged every 10 s |
+| `lidar_adapter` | `lidar/points` | `lidar/points_fastlio` | drops empty returns, adds `ring` and `time` fields (Velodyne layout) for FAST-LIO2 |
+
+Usage notes
+* Keep the robot **standing still for about 10 s** after it is lowered in: the EKF estimates the gyro bias there (`autonomous:=false`, then start driving). The wheel yaw rate is not accurate enough to do it while driving (slip).
+* `init_pose` is the place where the robot was lowered in (read from the world file by the launch file).
+* The wheel odometer reads about 30 % too much in the DN400 pipe (conical tyres roll on a smaller radius than the nominal one); `speed_scale` (0.77) calibrates it. Re-calibrate on a known distance (e.g. manhole to manhole) for the real robot: `speed_scale:=<true distance / odometer distance>`.
+* Pressure gives the depth below the water surface. To turn it into the robot height the surface height must be known (`surface_z`); in the sim the sewage level is flat, in a real sewer it follows the pipe gradient, so there it measures the water level (depth) rather than an absolute height.
+* Offline check without ROS: `tools/gz_record_sensors.py` records a run of a headless gz-sim, `tools/replay_localization.py` replays it through `cavus_sim/loc_core.py` and prints the error against ground truth.
+
+Measured in headless Gazebo (IMU + joint states recorded from the real sim, replayed through `loc_core.py`, ground truth for comparison; ROS nodes themselves not run):
+
+| robot | run | odometer | horizontal error at end | z error (mean / max) |
+|---|---|---|---|---|
+| wheel | 47 m, 420 s, 10 s standing start | +30 % uncalibrated, 0 % with `speed_scale` 0.77 | 1.2 m with the calibrated odometer (13.8 m uncalibrated) | 18 / 36 cm (no depth sensor, dry pipe) |
+| screw | 57 m, 300 s, 10 s standing start | +2 % | 0.9 m | 2 / 4 cm with depth, 40 / 94 cm without |
+
+The remaining horizontal error is mostly heading drift (0.7 - 2.3 deg at the end): this is where lidar mapping (FAST-LIO2) has to take over.
+
+### Python + C++ + CUDA (one package)
+
+Everything is Python (rclpy) except three small C++ / CUDA pieces that were measured to matter. Benchmark on a PC (`python3 tools/bench_fast.py`, 2 cores, outputs identical to the Python code):
+
+| part | Python | C++ (`cavus_sim._fast`) | note |
+|---|---|---|---|
+| 360 stitching, 1024 px wide (default) | 8 ms / frame | 1 ms | |
+| 360 stitching, 2048 px | 64 ms | 6 ms | |
+| 360 stitching, 4096 px (real Insta360 class) | 163 ms (6 fps max) | 19 ms | CUDA version: `backend:=cuda` |
+| 360 stitching, lookup table build | 3.9 s | 0.15 s | once at start |
+| EKF predict (200 Hz) | 14 us | 0.75 us | irrelevant on a PC (0.3 % of a core), useful on a Jetson / ARM |
+| lidar conversion (23 k points) | 1.5 ms | not faster | stays numpy |
+
+* `src/cpp/_fast.cpp` + `src/cpp/ekf_core.hpp`: pybind11 extension, built automatically by `colcon build` (needs `sudo apt install python3-pybind11`; without it the package still builds and runs in pure Python). The nodes use it automatically (`pipe_localizer` logs "EKF: C++", the stitcher logs its backend; `use_cpp:=false` / `backend:=numpy` force Python).
+* `src/cuda/remap.cu`: optional CUDA gather kernel for the 360 stitching: `sudo apt install nvidia-cuda-toolkit && tools/build_cuda.sh`, then rebuild the package; `backend:=auto` picks it up. **Not tested** (no GPU / nvcc in the authoring sandbox); the CPU C++ version is the tested one. For 1024 px images the GPU transfer costs more than it saves, it pays off from about 4096 px.
+* Offline EKF check without ROS: `g++ -O2 -std=c++17 -Isrc/cpp src/cpp/replay_test.cpp -o replay_test && ./replay_test events.csv` (events from `tools/export_replay_csv.py`; same result as Python to 4 decimals).
+
+### Gazebo on the GPU
+
+Gazebo's physics (DART) runs on the CPU only, CUDA does not apply there. The sensors (cameras, GPU lidar) and the GUI are rendered with OpenGL (ogre2) and are fast when they run on the NVIDIA GPU. On a hybrid-graphics laptop (Intel + NVIDIA) Gazebo may run on the Intel GPU; force the NVIDIA one:
+```bash
+ros2 launch cavus_sim cavus_sim.launch.py gpu:=true          # sets __NV_PRIME_RENDER_OFFLOAD=1, __GLX_VENDOR_LIBRARY_NAME=nvidia
+nvidia-smi                                                   # while running: gz sim / ruby should be listed
+```
+If the simulation is slow: `gui:=false` (no window), smaller `INSTA_FACE` / `PTZ_RES` in `tools/generate_models.py`, or lower `insta_width`.
+
+### Compare with the ideal x, y, z
+
+`loc_eval` publishes the ground truth (ideal) next to the estimate:
+
+| topic | content |
+|---|---|
+| `/<ns>/loc/path_truth`, `/<ns>/loc/path_est` | nav_msgs/Path in frame `world`: **green = ideal, red = estimated**, both shown in RViz (`rviz/cavus_*.rviz`) |
+| `/<ns>/loc/truth_xyz`, `/<ns>/loc/est_xyz` | Vector3 x y z, ideal and estimated |
+| `/<ns>/loc/error` | horizontal error [m], z error [m], yaw error [rad] |
+
+```bash
+ros2 run rqt_plot rqt_plot /wheel/loc/truth_xyz/x /wheel/loc/est_xyz/x      # same for y and z; or use PlotJuggler
+ros2 run cavus_sim loc_eval --ros-args -r __ns:=/wheel -p use_sim_time:=true -p csv:=/tmp/loc_wheel.csv   # (instead of the launch file's loc_eval) also writes a csv
+python3 tools/plot_loc_csv.py /tmp/loc_wheel.csv                              # x, y, z vs time, top view, errors, yaw
+```
+![ideal vs estimated](docs/loc_wheel_example.png)
+
+(Example: wheel robot, 420 s run replayed offline from Gazebo recordings.)
+
+### C++ nodes
+`cavus_sim_cpp` (separate package, next to `cavus_sim`) has C++ versions of the localizer and the lidar adapter: `ros2 launch cavus_sim localization.launch.py cpp:=true`. Its EKF core was checked against the Python one on the recorded Gazebo runs (identical final state).
+
+### FAST-LIO2 (mapping)
+```bash
+cd ~/<your_ws>/src && git clone https://github.com/Ericsii/FAST_LIO_ROS2.git --recursive      # needs ros-humble-pcl-ros, libeigen3-dev
+cd .. && colcon build --packages-select fast_lio --symlink-install && source install/setup.bash
+ros2 launch cavus_sim localization.launch.py fastlio:=true
+```
+Settings are in `config/fast_lio_<robot>.yaml` (Velodyne layout, lidar-IMU extrinsic = identity, 5 cm voxels). A long, smooth pipe is a degenerate case for lidar odometry (nothing constrains the motion along the axis), so FAST-LIO2 alone can slide along the pipe; the wheel odometry and depth from the localizer above are the reference for that direction.
 
 ## Package layout
 
 ```
-cavus_sim/        ROS nodes: auto_drive, screw_drive, path_follow, ptz_controller, insta360_stitcher, odom_tf, gui_follow
-launch/           cavus_sim.launch.py
+cavus_sim/        ROS nodes (Python): auto_drive, screw_drive, path_follow, ptz_controller, insta360_stitcher, odom_tf, gui_follow,
+                  drive_odom, pipe_localizer, loc_core, depth_sensor, loc_eval, lidar_adapter (localization)
+src/cpp/          C++ extension cavus_sim._fast (EKF, 360 stitching) + replay_test
+src/cuda/         optional CUDA stitching kernel
+launch/           cavus_sim.launch.py, localization.launch.py
+config/           FAST-LIO2 parameters
 models/           cavus_wheel, cavus_screw (robots), cavus_pipes (pipe and chamber meshes, textures)
 worlds/           SDF worlds, worlds/paths/ = route centre lines
 rviz/ urdf/       generated RViz configs and URDFs

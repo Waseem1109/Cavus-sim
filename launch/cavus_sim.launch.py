@@ -34,6 +34,7 @@ def bridge_args(ns):
     a = [
         f"/{ns}/lidar/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked",
         f"/{ns}/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry",
+        f"/{ns}/imu@sensor_msgs/msg/Imu[gz.msgs.IMU",
         f"/{ns}/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model",
         f"/{ns}/ptz/image_raw@sensor_msgs/msg/Image[gz.msgs.Image",
         f"/{ns}/ptz/roll_cmd@std_msgs/msg/Float64]gz.msgs.Double",
@@ -140,6 +141,9 @@ def generate_launch_description():
         DeclareLaunchArgument("autonomous", default_value="true", description="drive the robots up and down the pipes"),
         DeclareLaunchArgument("ptz_sweep", default_value="true", description="PTZ scans automatically until it gets a ptz/cmd"),
         DeclareLaunchArgument("insta_width", default_value="1024", description="width of the stitched equirectangular image"),
+        DeclareLaunchArgument("gpu", default_value="false", description="true = run Gazebo rendering (cameras, lidar, GUI) on the NVIDIA GPU of a hybrid-graphics laptop (PRIME render offload)"),
+        SetEnvironmentVariable("__NV_PRIME_RENDER_OFFLOAD", "1", condition=IfCondition(LaunchConfiguration("gpu"))),
+        SetEnvironmentVariable("__GLX_VENDOR_LIBRARY_NAME", "nvidia", condition=IfCondition(LaunchConfiguration("gpu"))),
         SetEnvironmentVariable("GZ_SIM_RESOURCE_PATH", res + (os.pathsep + old if old else "")),
         OpaqueFunction(function=launch_setup),
     ])

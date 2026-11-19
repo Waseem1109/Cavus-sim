@@ -1,0 +1,48 @@
+# FAST-LIO2 (ROS 2 port: https://github.com/Ericsii/FAST_LIO_ROS2) for the wheel robot in the cavus_sim sewer.
+# Lidar: Mid-360 approximation (720 x 32 layers, 10 Hz) converted by cavus_sim/lidar_adapter to the Velodyne layout (x y z intensity ring time).
+# IMU: 6-axis at the lidar position with identical orientation, so the lidar-IMU extrinsic is identity.
+# Untested with the real FAST-LIO2 binary (not available in the authoring sandbox) - check the first run in RViz (/wheel/fastlio/cloud).
+/**:
+  ros__parameters:
+    feature_extract_enable: false
+    point_filter_num: 3
+    max_iteration: 3
+    filter_size_surf: 0.05          # small: the pipe is only 0.4 - 0.6 m wide
+    filter_size_map: 0.05
+    cube_side_length: 100.0
+    runtime_pos_log_enable: false
+    map_file_path: "./cavus_wheel_map.pcd"
+
+    common:
+      lid_topic: "/wheel/lidar/points_fastlio"
+      imu_topic: "/wheel/imu"
+      time_sync_en: false
+      time_offset_lidar_to_imu: 0.0
+
+    preprocess:
+      lidar_type: 2                 # Velodyne layout (ring + time fields)
+      scan_line: 32
+      scan_rate: 10
+      timestamp_unit: 0             # time field in seconds
+      blind: 0.15                   # ignore returns closer than 0.15 m (robot body)
+
+    mapping:
+      acc_cov: 0.1
+      gyr_cov: 0.1
+      b_acc_cov: 0.0001
+      b_gyr_cov: 0.0001
+      fov_degree: 360.0
+      det_range: 30.0
+      extrinsic_est_en: false
+      extrinsic_T: [0.0, 0.0, 0.0]
+      extrinsic_R: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+
+    publish:
+      path_en: true
+      scan_publish_en: true
+      dense_publish_en: false
+      scan_bodyframe_pub_en: true
+
+    pcd_save:
+      pcd_save_en: false
+      interval: -1

@@ -55,7 +55,7 @@ def screw_step(v_c, w_c):
     a = Double(); a.data = K_L * v_c; dl.publish(a); b = Double(); b.data = -K_L * v_c; dr.publish(b)
 reason = "time"
 while st["t"] - sim0 < secs:
-    ramp = min(1.0, (st["t"] - sim0) / 3.0)
+    ramp = min(1.0, max(0.0, st["t"] - sim0 - float(os.environ.get("HOLD", "0"))) / 3.0)   # HOLD = seconds standing still at the start (gyro bias calibration)
     v_c = speed * ramp * direction
     w, sp, e, py = steer(path, st["x"], st["y"], st["yaw"], direction, v=v_c)
     if sp > path.s_max - 0.9: direction = -1.0
